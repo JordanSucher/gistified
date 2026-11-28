@@ -10,8 +10,8 @@ import { authOptions } from './api/auth/[...nextauth]/authOptions'
 const inter = Inter({ subsets: ['latin'] })
 
 export const metadata = {
-  title: 'Gistified',
-  description: 'Get the gist of podcast episodes',
+  title: 'Hearsay',
+  description: 'What your podcasts said, without the listening.',
 }
 
 

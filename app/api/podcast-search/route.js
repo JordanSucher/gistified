@@ -3,7 +3,7 @@ import prisma from '../../prisma'
 import { getSignedInUserId, unauthorized } from "../../lib/auth";
 
 // Search podcasts by name: Apple's public podcast directory (no API key),
-// plus podcasts already in Gistified. Each result carries its RSS feed URL.
+// plus podcasts already in Hearsay. Each result carries its RSS feed URL.
 export async function GET(req) {
     const userId = await getSignedInUserId()
     if (!userId) return unauthorized()
@@ -36,7 +36,7 @@ export async function GET(req) {
         seen.add(r.feedUrl)
         results.push({ ...r, subscribed: subscribed.has(r.feedUrl) })
     }
-    local.forEach(p => add({ title: p.title, author: 'On Gistified', feedUrl: p.rssFeedUrl, image: p.imageurl }))
+    local.forEach(p => add({ title: p.title, author: 'Already on Hearsay', feedUrl: p.rssFeedUrl, image: p.imageurl }))
     apple.forEach(p => add({ title: p.collectionName, author: p.artistName, feedUrl: p.feedUrl, image: p.artworkUrl100 }))
 
     return NextResponse.json(results.slice(0, 12), { status: 200 })

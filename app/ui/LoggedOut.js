@@ -73,7 +73,7 @@ export default function LoggedOut() {
                 <div className='my-1 px-4 flex justify-start items-center gap-2'>
                     <span className=''>Built by <a className='text-gray-200 font-bold hover:text-indigo-400' href="https://www.linkedin.com/in/jordan-sucher/">Jordan Sucher</a></span>
                     <span className='text-black'>|</span>
-                    <span><a className='font-bold' href="https://github.com/jordansucher/gistifier"><GitHubLogoIcon className='w-5 h-5 hover:text-indigo-400'/></a></span>
+                    <span><a className='font-bold' href="https://github.com/JordanSucher/gistified"><GitHubLogoIcon className='w-5 h-5 hover:text-indigo-400'/></a></span>
 
                 </div>
             </footer>

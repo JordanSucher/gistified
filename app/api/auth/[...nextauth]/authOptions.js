@@ -15,7 +15,7 @@ export const authOptions = {
         })
     ],
     adapter: PrismaAdapter(prisma) ,
-    // Send sign-in and errors to Gistified's own page instead of the default
+    // Send sign-in and errors to Hearsay's own page instead of the default
     // Auth.js page (which Chrome's phishing check flags as dangerous).
     pages: {
         signIn: '/',

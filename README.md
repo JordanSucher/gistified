@@ -1,4 +1,4 @@
-Gistified is a podcast condenser with quality of life features like highlight saving and bionic reading (where the first few letters of each word are bolded for increased scannability).
+Hearsay (formerly Gistified) is a podcast condenser with quality of life features like highlight saving and bionic reading (where the first few letters of each word are bolded for increased scannability).
 
 Server repo here: https://github.com/JordanSucher/gistified-server/tree/main
 

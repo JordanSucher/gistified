@@ -12,7 +12,7 @@ export default function Header({mode = "loggedIn"}) {
     return (
         <SessionProvider>
             <header className={`h-[90px] ${bgColor} px-4 md:px-7 py-4 flex justify-between items-center ${textColor} text-xxl fixed top-0 left-0 right-0 ${zIndex}`}>
-            <Link href="/" className="font-bold text-3xl z-5">Gistified</Link>
+            <Link href="/" className="font-bold text-3xl z-5">Hearsay</Link>
             
             { mode === "loggedIn" && <nav>
             <NavigationMenu.Root className="">
