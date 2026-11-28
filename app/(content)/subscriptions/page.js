@@ -3,14 +3,10 @@ import AddSubscriptionButton from "../../ui/Subscriptions/AddSubscriptionButton"
 import prisma from '../../prisma'
 import { getServerSession } from "next-auth"
 import { authOptions } from "../../api/auth/[...nextauth]/authOptions"
-import { setInterval } from "timers/promises"
 
 export default async function Subscriptions () {
 
     let session = await getServerSession(authOptions)
-
-    // simulate loading
-    await new Promise (resolve => setTimeout(resolve, 3000))
 
     let subscriptions = session ? await prisma.subscription.findMany({
         where: {
@@ -21,18 +17,6 @@ export default async function Subscriptions () {
         }
     }) : []
 
-    setInterval(async () => {
-        console.log("Updating subscriptions")
-        // update subscriptions
-        subscriptions = await prisma.subscription.findMany({
-            where: {
-                userId: session.user.id
-            },
-            include: {
-                publication: true
-            }
-        })
-    }, 60000)
 
     if (subscriptions.length > 0) {
         return (

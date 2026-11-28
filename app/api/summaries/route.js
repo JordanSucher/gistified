@@ -19,12 +19,19 @@ export async function GET (req) {
             }
         }
     },
-    include: {
+    // Only the fields the inbox shows; each extra relation costs another query.
+    select: {
+        id: true,
+        content: true,
         episode: {
-            include: {
+            select: {
+                title: true,
+                publishedAt: true,
                 publication: {
-                    include: {
-                        subscriptions: true
+                    select: {
+                        id: true,
+                        title: true,
+                        imageurl: true
                     }
                 }
             }
