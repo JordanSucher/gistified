@@ -6,6 +6,7 @@ import { DotFilledIcon } from "@radix-ui/react-icons"
 import { useEffect } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
+import { parseSummaryContent } from "../../lib/summaryContent"
 
 export default function SummaryCard ({summary, allExpanded, setAllExpanded, allRead, setAllRead, readFilter, setReadFilter}) {
 
@@ -42,15 +43,12 @@ export default function SummaryCard ({summary, allExpanded, setAllExpanded, allR
     }, [setAllExpanded, allExpanded])
 
     useEffect(() => {
-        const grabContent = async () => {
-            try {
-                let cont = JSON.parse(summary.content.replace("```json", "").replace("```", ""))
-                setContent(cont)
-            } catch (error) {
-                console.log("error", error)
-            }
+        const cont = parseSummaryContent(summary.content)
+        if (cont) {
+            setContent(cont)
+        } else {
+            console.log("Couldn't read summary", summary.id)
         }
-        grabContent()
     },[])
 
     useEffect(() => {

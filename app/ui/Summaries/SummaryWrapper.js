@@ -1,4 +1,5 @@
 import SingleSummary from './SingleSummary'
+import { parseSummaryContent } from '../../lib/summaryContent'
 
 export default async function SummaryWrapper ({id}) {
 
@@ -15,7 +16,7 @@ export default async function SummaryWrapper ({id}) {
         }
     })
     
-    let content = JSON.parse(summary.content.replace("```json", "").replace("```", ""))
+    let content = parseSummaryContent(summary.content) || { takeaways: [], quotes: [], summary: [] }
         
     return (
         <SingleSummary id={id} Summary={summary} content={content} />
