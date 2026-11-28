@@ -8,27 +8,14 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { parseSummaryContent } from "../../lib/summaryContent"
 
-export default function SummaryCard ({summary, allExpanded, setAllExpanded, allRead, setAllRead, readFilter, setReadFilter}) {
+export default function SummaryCard ({summary, allExpanded, setAllExpanded, onSetRead, readFilter, setReadFilter}) {
 
     const router = useRouter()
 
     let [expanded, setExpanded] = useState(false)
-    let [readStatus, setReadStatus] = useState('false')
+    // 'true' / 'false' strings, as the rest of this component expects
+    const readStatus = summary.read ? 'true' : 'false'
     let [content, setContent] = useState(false)
-
-    useEffect(() => {
-        if(allRead==true && setAllRead) {
-            localStorage.setItem(`readStatus_${summary.id}`, 'true')
-            setReadStatus('true')
-            setAllRead(null)
-        }
-
-        else if (allRead==false && setAllRead) {
-            localStorage.setItem(`readStatus_${summary.id}`, 'false')
-            setReadStatus('false')
-            setAllRead(null)
-        }
-    }, [setAllRead, allRead, summary.id])
 
     useEffect(() => {
         if (allExpanded==true && setAllExpanded) {
@@ -52,13 +39,6 @@ export default function SummaryCard ({summary, allExpanded, setAllExpanded, allR
     },[])
 
     useEffect(() => {
-        let currReadStatus = localStorage.getItem(`readStatus_${summary.id}`)
-        if (currReadStatus == 'true' || currReadStatus == 'false') {
-            setReadStatus(currReadStatus)
-        }
-    }, [summary, readStatus])
-
-    useEffect(() => {
         let currReadFilter = localStorage.getItem("readFilter")
         if (currReadFilter) {
             setReadFilter(currReadFilter)
@@ -66,20 +46,10 @@ export default function SummaryCard ({summary, allExpanded, setAllExpanded, allR
     }, [readFilter, setReadFilter])
 
     const toggleReadStatus = () => {
-        let curr = localStorage.getItem(`readStatus_${summary.id}`)
-        if (curr == "true") {
-            curr = "false"
-            localStorage.setItem(`readStatus_${summary.id}`, curr)
-            setReadStatus(curr)
-        } else {
-            curr = "true"
-            localStorage.setItem(`readStatus_${summary.id}`, curr)
-            setReadStatus(curr)
-        }
-        router.refresh()
+        onSetRead([summary.id], !summary.read)
     }
 
-    if (readFilter == 'true' && readStatus == 'true') {
+    if ((readFilter === true || readFilter === 'true') && readStatus == 'true') {
         return <></>
     }
     else {

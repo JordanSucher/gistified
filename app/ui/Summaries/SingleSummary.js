@@ -5,6 +5,7 @@ import { bionifyHTML } from "bionify"
 import { getSelectionDetails } from "../../lib/text"
 import SaveButton from "./SaveButton"
 import RemoveHighlightButton from "../Highlights/RemoveHighlightButton"
+import { saveReadStatus } from "../../lib/readStatus"
 
 export default function SingleSummary({id, Summary, content}) {
     let [readStatus, setReadStatus] = useState('true')
@@ -19,17 +20,10 @@ export default function SingleSummary({id, Summary, content}) {
     const [highlightedStrings, setHighlightedStrings] = useState([])
     const [highlights, setHighlights] = useState([])
 
-    const toggleReadStatus = () => {
-        let curr = localStorage.getItem(`readStatus_${Summary.id}`)
-        if (curr == "true") {
-            curr = "false"
-            localStorage.setItem(`readStatus_${Summary.id}`, curr)
-            setReadStatus(curr)
-        } else {
-            curr = "true"
-            localStorage.setItem(`readStatus_${Summary.id}`, curr)
-            setReadStatus(curr)
-        }
+    const toggleReadStatus = async () => {
+        const next = readStatus == "true" ? "false" : "true"
+        setReadStatus(next)
+        if (!(await saveReadStatus(Summary.id, next == "true"))) setReadStatus(readStatus)
     }
 
     const processHighlightText = async(text) => {
@@ -87,8 +81,8 @@ export default function SingleSummary({id, Summary, content}) {
     }, [bionifiedKey])
 
     useEffect(() => {
-        // mark as read
-        localStorage.setItem(`readStatus_${id}`, "true")
+        // opening a summary marks it read
+        saveReadStatus(parseInt(id), true)
     }, [id])
 
     const handleResize = () => {

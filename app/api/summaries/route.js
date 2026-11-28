@@ -23,6 +23,10 @@ export async function GET (req) {
     select: {
         id: true,
         content: true,
+        userSummaries: {
+            where: { userId: userId },
+            select: { read: true }
+        },
         episode: {
             select: {
                 title: true,
@@ -43,6 +47,12 @@ export async function GET (req) {
         }
     }
     })
+
+    // Flatten this user's read status onto each summary
+    summaries = summaries.map(({ userSummaries, ...summary }) => ({
+        ...summary,
+        read: userSummaries[0]?.read ?? false
+    }))
 
     return NextResponse.json(summaries, {
         status: 200

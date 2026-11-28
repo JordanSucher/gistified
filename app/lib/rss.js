@@ -2,17 +2,6 @@
 
 import Parser from "rss-parser";
 
-export async function isThisAPodcast(url) {
-    try {
-        let feedRaw = await fetch(url, { signal: AbortSignal.timeout(10000) });
-        let feed = await feedRaw.text();
-        return feed.includes('podcast');
-    }
-    catch (e) {
-        return false
-    }
-}
-
 export async function getPodDetails(url) {
     try {
         let parser = new Parser();

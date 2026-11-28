@@ -4,8 +4,10 @@ import SummaryCard from "../../ui/Summaries/SummaryCard"
 import AddSubscriptionButton from "../../ui/Subscriptions/AddSubscriptionButton"
 import ReadFilter from "../../ui/Summaries/ReadFilter"
 import { SessionProvider } from 'next-auth/react'
-import { useState, useEffect} from 'react'
-import { ReactSearchAutocomplete } from 'react-search-autocomplete'
+import { useState, useEffect, useMemo } from 'react'
+import { MagnifyingGlassIcon } from '@radix-ui/react-icons'
+import { parseSummaryContent } from '../../lib/summaryContent'
+import { saveReadStatus, takeLegacyReadIds, clearLegacyReadIds } from '../../lib/readStatus'
 
 
 
@@ -21,15 +23,24 @@ function SummariesInner () {
     const [loading, setLoading] = useState(true)
     const [summaries, setSummaries] = useState([])
     const [allExpanded, setAllExpanded] = useState(false)
-    const [allRead, setAllRead] = useState(null)
     const [readFilter, setReadFilter] = useState(false)
-    const [selected, setSelected] = useState()
+    const [query, setQuery] = useState('')
+    const [podcast, setPodcast] = useState('')
 
 
     useEffect(() => {
         const grabSummaries = async () => {
             try {
                 let response = await (await fetch('/api/summaries')).json()
+
+                // One-time move of read status saved in this browser to the account
+                const legacy = new Set(takeLegacyReadIds())
+                const toMark = response.filter(s => legacy.has(s.id) && !s.read).map(s => s.id)
+                if (legacy.size > 0 && (toMark.length == 0 || await saveReadStatus(toMark, true))) {
+                    clearLegacyReadIds()
+                    response = response.map(s => legacy.has(s.id) ? { ...s, read: true } : s)
+                }
+
                 setSummaries(response)
                 setLoading(false)
             }
@@ -41,50 +52,39 @@ function SummariesInner () {
     }, [])
 
 
-    const items = summaries.map(summary=>{
-        return {
-            id: summary.episode.publication.id,
-            name: summary.episode.publication.title
-        }
-    }).reduce((acc, item) => {
-        const x = acc.find((i) => i.id === item.id)
-        if (!x) {
-          return acc.concat([item])
-        } else {
-          return acc
-        }
-    }, [])
+    // Update read status on screen right away, then save it (undo if saving fails)
+    const setRead = async (ids, read) => {
+        const idSet = new Set(ids)
+        const before = summaries
+        setSummaries(curr => curr.map(s => idSet.has(s.id) ? { ...s, read } : s))
+        if (!(await saveReadStatus(ids, read))) setSummaries(before)
+    }
 
+    // Podcasts in the inbox, for the filter menu
+    const podcasts = useMemo(() => {
+        const byId = new Map()
+        summaries.forEach(s => byId.set(s.episode.publication.id, s.episode.publication.title))
+        return [...byId].map(([id, title]) => ({ id, title })).sort((a, b) => a.title.localeCompare(b.title))
+    }, [summaries])
 
-    
-      const handleOnSearch = (string, results) => {
-        // onSearch will have as the first callback parameter
-        // the string searched and for the second the results.
-        setSelected(null)
-      }
-    
-    
-      const handleOnSelect = (item) => {
-        // the item selected
-        setSelected(item.id)
-      }
-    
-      const handleOnClear = () => {
-        // clear selection
-        setSelected(null)
-      }
-    
-      const formatResult = (item) => {
-        return (
-          <>
-            <span style={{ display: 'block', textAlign: 'left' }}>{item.name}</span>
-          </>
-        )
-      }
+    // Text to search in each summary: podcast, episode title and the summary itself
+    const searchText = useMemo(() => {
+        const map = new Map()
+        summaries.forEach(s => {
+            const c = parseSummaryContent(s.content)
+            const parts = [s.episode.publication.title, s.episode.title]
+            if (c) parts.push(...c.takeaways, ...c.quotes, ...c.summary)
+            map.set(s.id, parts.join(' ').toLowerCase())
+        })
+        return map
+    }, [summaries])
 
-      useEffect(() => {
-          console.log("selected", selected)
-      }, [selected])
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+    const visible = summaries.filter(s =>
+        (!podcast || s.episode.publication.id == podcast) &&
+        words.every(w => searchText.get(s.id)?.includes(w))
+    )
+    const filtering = words.length > 0 || podcast
 
     if (loading == true) {
         const shimmer =
@@ -129,42 +129,45 @@ function SummariesInner () {
                             <button className="SmallButton hidden md:block"
                             onClick={() => setAllExpanded(false)}>Collapse all</button>
                             <button className="SmallButton hidden md:block"
-                            onClick={() => setAllRead(true)}>Mark all as read</button>
+                            onClick={() => setRead(summaries.filter(s => !s.read).map(s => s.id), true)}>Mark all as read</button>
                             <button className="SmallButton hidden md:block"
-                            onClick={() => setAllRead(false)}>Mark all as unread</button>
+                            onClick={() => setRead(summaries.filter(s => s.read).map(s => s.id), false)}>Mark all as unread</button>
 
                         </span>
                         <span className="w-full flex md:flex-row flex-col md:items-center items-start mt-2 gap-2">
-                            <div className="w-[300px]">
-                                <ReactSearchAutocomplete
-                                    items={items}
-                                    onSelect={handleOnSelect}
-                                    onClear={handleOnClear}
-                                    onSearch={handleOnSearch}
-                                    autoFocus
-                                    formatResult={formatResult}
-                                    styling={{
-                                        height: '30px',
-                                        width: '100px',
-                                        boxShadow: 'none',
-                                        
-                                    }}
+                            <label className="flex items-center gap-2 bg-white border border-gray-200 rounded-full px-3 w-full md:w-[320px]">
+                                <MagnifyingGlassIcon className="w-4 h-4 text-gray-500 shrink-0" />
+                                <input
+                                    type="search"
+                                    value={query}
+                                    onChange={e => setQuery(e.target.value)}
+                                    placeholder="Search titles and summaries"
+                                    aria-label="Search summaries"
+                                    className="w-full py-1 bg-transparent focus:outline-none text-sm"
                                 />
-                            </div>
+                            </label>
+                            <select
+                                value={podcast}
+                                onChange={e => setPodcast(e.target.value)}
+                                aria-label="Filter by podcast"
+                                className="bg-white border border-gray-200 rounded-full px-3 py-1 text-sm max-w-[220px]"
+                            >
+                                <option value="">All podcasts</option>
+                                {podcasts.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
+                            </select>
                             <ReadFilter readFilter={readFilter} setReadFilter={setReadFilter} />
 
                         </span>
                     </span>
                 </div>
                 <div className="w-full px-8 pt-4 mt-28 ">
-                {summaries.filter((summary=>{
-                    if (selected) {
-                        return summary.episode.publication.id == selected
-                    }
-                    else {
-                        return summary
-                    }
-                })).map((summary) => {
+                {filtering && (
+                    <p className="text-sm text-gray-500 mb-2">
+                        {visible.length == 0 ? 'No summaries match.' : `${visible.length} ${visible.length == 1 ? 'summary' : 'summaries'}`}
+                        {' '}<button className="underline" onClick={() => { setQuery(''); setPodcast('') }}>Clear</button>
+                    </p>
+                )}
+                {visible.map((summary) => {
                     return (
                     <>
                         <SummaryCard
@@ -172,8 +175,7 @@ function SummariesInner () {
                         summary={summary}
                         allExpanded={allExpanded}
                         setAllExpanded={setAllExpanded}
-                        allRead={allRead}
-                        setAllRead={setAllRead}
+                        onSetRead={setRead}
                         readFilter={readFilter}
                         setReadFilter={setReadFilter}
                         />

@@ -1,119 +1,123 @@
- 'use client'
+'use client'
 
 import * as Dialog from '@radix-ui/react-dialog'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { Cross2Icon } from "@radix-ui/react-icons"
-import SubscriptionSelector from './SubscriptionSelector'
-import SelectSearch from 'react-select-search'
+import { Cross2Icon, MagnifyingGlassIcon } from "@radix-ui/react-icons"
+
+const looksLikeUrl = (s) => /^https?:\/\/\S+$/i.test(s.trim())
 
 export default function AddSubscriptionButton () {
-    const [formError, setFormError] = useState(false)
     const [open, setOpen] = useState(false)
+    const [query, setQuery] = useState('')
+    const [results, setResults] = useState([])
+    const [searching, setSearching] = useState(false)
+    const [adding, setAdding] = useState(null)
+    const [message, setMessage] = useState(null)
     const router = useRouter()
 
-    const [publications, setPublications] = useState([])
-    const [selected, setSelected] = useState()
-    const [fromUrl, setFromUrl] = useState('existing')
-
+    // Search as you type (after a short pause)
     useEffect(() => {
-        const fetchPublications = async () => {
-            const res = await fetch('/api/publications?new=true')
-            const data = await res.json()
-            setPublications(data)
-        }
+        const q = query.trim()
+        if (q.length < 2 || looksLikeUrl(q)) { setResults([]); setSearching(false); return }
+        setSearching(true)
+        const controller = new AbortController()
+        const timer = setTimeout(async () => {
+            try {
+                const res = await fetch(`/api/podcast-search?q=${encodeURIComponent(q)}`, { signal: controller.signal })
+                setResults(res.ok ? await res.json() : [])
+            } catch {}
+            setSearching(false)
+        }, 300)
+        return () => { clearTimeout(timer); controller.abort() }
+    }, [query])
 
-
-        fetchPublications()
-    }, [])
-
-    async function handleSubmit(e) {
-        e.preventDefault()
-        let url
-        // check if url is a podcast
-        if (e.target.url && e.target.url.value) {
-            url = e.target.url.value
-        } else {
-            url = selected
-        }
-        let result = await fetch(`/api/publication?url=${url}`)
-        let isPodcast = await result.json()
-
-        if(isPodcast.isPodcast == false) {
-            setFormError(true)
-            return
-        }
-        else {
-            setFormError(false)
-            setOpen(false)
-            // add to subscriptions
-            await fetch('/api/subscription', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    url
-                })
-            })
-            // refresh data on this page
+    async function subscribe(feedUrl) {
+        setAdding(feedUrl)
+        setMessage(null)
+        const res = await fetch('/api/subscription', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url: feedUrl })
+        })
+        setAdding(null)
+        if (res.ok) {
+            setResults(curr => curr.map(r => r.feedUrl === feedUrl ? { ...r, subscribed: true } : r))
+            setMessage({ ok: true, text: "Subscribed. Summaries of the latest episodes arrive within the hour." })
             router.refresh()
+        } else {
+            const body = await res.json().catch(() => ({}))
+            setMessage({ ok: false, text: body.error || "Couldn't add that podcast. Try again." })
         }
-    }   
+    }
+
+    function onOpenChange(next) {
+        setOpen(next)
+        if (!next) { setQuery(''); setResults([]); setMessage(null) }
+    }
+
+    const q = query.trim()
 
     return (
-        <Dialog.Root open={open} onOpenChange={setOpen}>
+        <Dialog.Root open={open} onOpenChange={onOpenChange}>
             <Dialog.Trigger asChild>
                 <button className='SmallButton'>Add a subscription</button>
             </Dialog.Trigger>
             <Dialog.Portal>
                 <Dialog.Overlay className='DialogOverlay'/>
-                <Dialog.Content className='DialogContent'>
+                <Dialog.Content className='DialogContent' aria-describedby={undefined}>
                     <span className='w-full flex justify-between '>
-                        <Dialog.Title className='DialogTitle'>Add Subscription</Dialog.Title>
+                        <Dialog.Title className='DialogTitle'>Add a podcast</Dialog.Title>
                         <Dialog.Close asChild>
-                            <Cross2Icon className="rounded-md w-6 h-6 text-gray-500 hover:cursor-pointer hover:bg-slate-200 p-1 self-right" />
+                            <Cross2Icon aria-label="Close" className="rounded-md w-6 h-6 text-gray-500 hover:cursor-pointer hover:bg-slate-200 p-1 self-right" />
                         </Dialog.Close>
                     </span>
 
-                    <label className='flex flex-col mt-4'>
-                        <select value={fromUrl} onChange={(e)=>{if(e.target.value == "new") {setFromUrl('new')} 
-                            else {setFromUrl('existing')}}}
-                            className='focus:outline-none w-[300px] bg-gray-100 rounded-md self-start p-1 px-2 mt-2'>
-                            <option value="existing">Add an existing pod</option>
-                            <option value="new">Add from rss feed url</option>
-                        </select>
+                    <label className='mt-4 flex items-center gap-2 bg-gray-100 rounded-md px-2'>
+                        <MagnifyingGlassIcon className='w-4 h-4 text-gray-500 shrink-0' />
+                        <input
+                            autoFocus
+                            value={query}
+                            onChange={e => setQuery(e.target.value)}
+                            placeholder='Search by name, or paste an RSS feed URL'
+                            aria-label='Search podcasts'
+                            className='w-full bg-transparent py-2 focus:outline-none'
+                        />
                     </label>
 
-                    { fromUrl=='existing' && publications.length>0 && 
-                        
-                        <form className='flex flex-col items-start gap-2 my-5' onSubmit={handleSubmit}>
-                            <label className=''>
-                                <span className='self-start'>Choose a podcast</span>
-                                <SelectSearch name="url" value={selected} onChange={setSelected} search={true} options={publications.map(publication => {return {name: publication.title, value: publication.rssFeedUrl}})} />
-                            </label>
-                            <input type="submit" value="Submit" className='hover:cursor-pointer self-start w-[100px]
-                                mt-2 p-1 bg-blue-400 text-white font-semibold rounded-md active:bg-black active:text-white'/>
-                        </form> 
-                    }
+                    {message && <p className={`mt-3 text-sm ${message.ok ? 'text-green-700' : 'text-red-600'}`}>{message.text}</p>}
 
-                    { fromUrl=='existing' && publications.length==0 && <p className='text-gray-500 italic text-xs mt-[4px] pl-[9px]'>You are subscried to all existing podcasts</p> }
+                    {looksLikeUrl(q) && (
+                        <button onClick={() => subscribe(q)} disabled={adding === q}
+                            className='mt-3 SmallButton'>
+                            {adding === q ? 'Adding…' : 'Add this feed'}
+                        </button>
+                    )}
 
-                    { fromUrl=='new' && 
-                    <div className='mt-6'>
-                    <form className='flex flex-col items-start gap-2 -mt-2' onSubmit={handleSubmit}>
-                        <input type="url" name="url" placeholder="Enter rss feed url" className='w-[300px] bg-gray-100 rounded-md self-start p-1 px-2'/>
-                        {formError && <p className='text-red-500 text-sm self-start px-1'>Invalid podcast feed</p>}
-                        <p className='text-gray-500 italic text-xs -mb-2'>The latest 3 episodes will be summarized in ~5 minutes.</p>
-                        <p className='text-gray-500 italic text-xs mb-2'>New episodes will be added automatically</p>
-                        <input type="submit" value="Submit" className='hover:cursor-pointer self-start w-[100px]
-                         mt-2 p-1 bg-blue-400 text-white font-semibold rounded-md active:bg-black active:text-white'/>
-                    </form> 
-                    </div> 
-                    }
-                   
+                    <ul className='mt-3 max-h-[50vh] overflow-y-auto flex flex-col gap-1'>
+                        {searching && results.length == 0 && <li className='text-sm text-gray-500 px-1'>Searching…</li>}
+                        {!searching && q.length >= 2 && !looksLikeUrl(q) && results.length == 0 &&
+                            <li className='text-sm text-gray-500 px-1'>No podcasts found. Try another name, or paste the RSS feed URL.</li>}
+                        {results.map(r => (
+                            <li key={r.feedUrl} className='flex items-center gap-3 p-1 rounded-md hover:bg-gray-50'>
+                                {r.image
+                                    ? <img src={r.image} alt="" className='w-12 h-12 rounded shrink-0 object-cover' />
+                                    : <div className='w-12 h-12 rounded bg-gray-200 shrink-0' />}
+                                <div className='min-w-0 grow'>
+                                    <p className='font-semibold text-sm truncate'>{r.title}</p>
+                                    <p className='text-xs text-gray-500 truncate'>{r.author}</p>
+                                </div>
+                                {r.subscribed
+                                    ? <span className='text-xs text-gray-500 shrink-0 px-2'>Subscribed</span>
+                                    : <button onClick={() => subscribe(r.feedUrl)} disabled={adding !== null}
+                                        className='SmallButton shrink-0'>
+                                        {adding === r.feedUrl ? 'Adding…' : 'Add'}
+                                      </button>}
+                            </li>
+                        ))}
+                    </ul>
                 </Dialog.Content>
             </Dialog.Portal>
-        </Dialog.Root>                
+        </Dialog.Root>
     )
 }

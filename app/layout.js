@@ -2,6 +2,7 @@ import { Inter } from 'next/font/google'
 import './globals.css'
 import Header from './ui/Header'
 import Sidenav from './ui/Sidenav'
+import MobileNav from './ui/MobileNav'
 import LoggedOut from './ui/LoggedOut'
 import { getServerSession } from 'next-auth'
 import { authOptions } from './api/auth/[...nextauth]/authOptions'
@@ -25,10 +26,11 @@ export default async function RootLayout({ children }) {
         <Header />
         <div className={`flex grow w-full mt-[90px]`}>
           <Sidenav />
-          <div className='px-1 ml-[4px] md:ml-[100px] md:pr-20 w-full h-full flex flex-col items-center md:items-start'>
+          <div className='px-1 ml-[4px] md:ml-[100px] md:pr-20 w-full h-full pb-20 md:pb-0 flex flex-col items-center md:items-start'>
             {children}
           </div>
         </div>
+        <MobileNav />
       </body>
     </html>
   )
