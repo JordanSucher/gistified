@@ -1,4 +1,3 @@
-import NextAuth from "next-auth"
 import GithubProvider from "next-auth/providers/github"
 import GoogleProvider from "next-auth/providers/google"
 import prisma from '../../../prisma'
@@ -16,6 +15,12 @@ export const authOptions = {
         })
     ],
     adapter: PrismaAdapter(prisma) ,
+    // Send sign-in and errors to Gistified's own page instead of the default
+    // Auth.js page (which Chrome's phishing check flags as dangerous).
+    pages: {
+        signIn: '/',
+        error: '/',
+    },
     callbacks: {
         async session({ session, user }) {
             session.user.id = user.id

@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
-import {isThisAPodcast, getPodDetails} from "../../lib/rss";
 import prisma from '../../prisma'
-import { getServerSession } from "next-auth"
-import { authOptions } from "../auth/[...nextauth]/authOptions"
+import { getSignedInUserId, unauthorized } from "../../lib/auth";
 
 export async function GET(req) {
-    let session = await getServerSession(authOptions)
+    const userId = await getSignedInUserId()
+    if (!userId) return unauthorized()
 
     let newflag = req.nextUrl.searchParams.get("new")
     let publications
@@ -17,7 +16,7 @@ export async function GET(req) {
             where: {
                 subscriptions: {
                     none: {
-                        userId: session.user.id
+                        userId: userId
                     }
                 }
             }

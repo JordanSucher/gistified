@@ -1,19 +1,18 @@
 import { NextResponse } from "next/server";
-import {getPodDetails} from "../../lib/rss";
+import { getPodDetails } from "../../lib/rss";
 import prisma from '../../prisma'
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "../auth/[...nextauth]/authOptions";
-// import { client } from "../../../trigger"
+import { getSignedInUserId, unauthorized, isHttpUrl } from "../../lib/auth";
 
 
 export async function DELETE(req) {
+    const userId = await getSignedInUserId()
+    if (!userId) return unauthorized()
+
     let body = await req.json()
-    console.log("body", body)
-    let userId = body.userId;
-    let publicationId = body.publicationId;
+    let publicationId = parseInt(body.publicationId);
 
     try {
-        // delete subscription
+        // Only ever delete the signed-in user's own subscription
         await prisma.subscription.delete({
             where: {
                 userId_publicationId: {
@@ -22,7 +21,7 @@ export async function DELETE(req) {
                 }
             }
         });
-    
+
         return NextResponse.json({success: true}, {
             status: 200
         })
@@ -35,80 +34,67 @@ export async function DELETE(req) {
 }
 
 export async function POST(req) {
+    const userId = await getSignedInUserId()
+    if (!userId) return unauthorized()
+
     let body = await req.json()
     let url = body.url;
 
-    console.log("url: ", url)
-   
-    // check if URL exists in DB
-    let publication = await prisma.publication.findFirst({
-        where: {
-            rssFeedUrl: url,
-        }
-    })
+    if (!isHttpUrl(url)) {
+        return NextResponse.json({success: false, error: "Invalid feed URL"}, {
+            status: 400
+        })
+    }
 
-    if (!publication) {
-        // if not, fetch podcast details and add it
-        let details = await getPodDetails(url)
-        publication = await prisma.publication.create({
-            data: {
+    try {
+        // check if URL exists in DB
+        let publication = await prisma.publication.findFirst({
+            where: {
                 rssFeedUrl: url,
-                title: details.title,
-                description: details.description,
-                imageurl: details.imageUrl
             }
         })
 
-        // 🔹 Trigger Airflow DAG via REST API
-        try {
-            let airflowResponse = await fetch("http://65.109.13.184:8080/api/v1/dags/process_new_podcast/dagRuns", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "Authorization": "Basic " + Buffer.from(process.env.AIRFLOW_USERNAME + ":" + process.env.AIRFLOW_PASSWORD).toString("base64")
-                },
-                body: JSON.stringify({
-                    conf: {
-                        feed_url: url,
-                        pub_id: publication.id,
-                    }
+        if (!publication) {
+            // if not, fetch podcast details and add it. The hourly Airflow job
+            // (process_podcasts) picks up new publications and summarizes them.
+            let details = await getPodDetails(url)
+            if (!details) {
+                return NextResponse.json({success: false, error: "Couldn't read that podcast feed"}, {
+                    status: 400
                 })
-            });
-
-            if (!airflowResponse.ok) {
-                let errorResponse = await airflowResponse.json();
-                console.error("Airflow DAG trigger failed:", errorResponse);
-            } else {
-                console.log("Airflow DAG triggered successfully!");
             }
-        } catch (error) {
-            console.error("Error triggering Airflow DAG:", error);
+            publication = await prisma.publication.create({
+                data: {
+                    rssFeedUrl: url,
+                    title: details.title,
+                    description: details.description,
+                    imageurl: details.imageUrl
+                }
+            })
         }
 
+        // create a subscription with the user and publication
+        await prisma.subscription.upsert({
+            where: {
+                userId_publicationId: {
+                    userId: userId,
+                    publicationId: publication.id
+                }
+            },
+            update: {},
+            create: {
+                userId: userId,
+                publicationId: publication.id
+            }
+        })
+
+        return NextResponse.json({success: true}, {
+            status: 200
+        })
+    } catch (e) {
+        console.log(e, e.message)
+        return NextResponse.json({success: false}, {
+            status: 500
+        })
     }
-
-   
-    // get current user
-    let session = await getServerSession(authOptions)
-    console.log("session: ", session)
-
-    let user = await prisma.user.findFirst({
-        where: {
-            email: session.user.email
-        }
-    })
-
-    // create a subscription with the user and publication
-    await prisma.subscription.create({
-        data: {
-            userId: user.id,
-            publicationId: publication.id
-        }
-    })
-
-    return NextResponse.json({success: true}, {
-        status: 200
-    })
-
-
 }

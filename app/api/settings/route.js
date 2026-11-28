@@ -1,32 +1,26 @@
 import { NextResponse } from "next/server";
-import {getPodDetails} from "../../lib/rss";
 import prisma from '../../prisma'
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "../auth/[...nextauth]/authOptions";
-import { client } from "../../../trigger"
+import { getSignedInUserId, unauthorized } from "../../lib/auth";
 
 
 export async function POST(req) {
+    const userId = await getSignedInUserId()
+    if (!userId) return unauthorized()
     let body = await req.json()
 
-    let id = body.id
     let emailPreference = body.emailPref
 
 
     try {
-        let session = await getServerSession(authOptions)
+        await prisma.user.update({
+            where: {
+                id: userId
+            },
+            data: {
+                emailPreference: emailPreference
+            }
+        })
 
-        if (id == session.user.id) {
-            await prisma.user.update({
-                where: {
-                    id: id
-                },
-                data: {
-                    emailPreference: emailPreference
-                }
-            })
-        }
-    
         return NextResponse.json({success: true}, {
             status: 200
         })

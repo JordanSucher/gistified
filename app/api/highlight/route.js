@@ -1,19 +1,18 @@
 import { NextResponse } from "next/server";
 import prisma from '../../prisma'
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "../auth/[...nextauth]/authOptions";
-import { stat } from "fs";
+import { getSignedInUserId, unauthorized } from "../../lib/auth";
 
 
 export async function GET (req) {
+    const userId = await getSignedInUserId()
+    if (!userId) return unauthorized()
     try {
         let summaryId = req.nextUrl.searchParams.get('summaryId')
-        let session = await getServerSession(authOptions)
 
         let highlights = await prisma.highlight.findMany({
             where: {
                 summaryId: parseInt(summaryId),
-                userId: session.user.id
+                userId: userId
             }
         })
 
@@ -30,18 +29,16 @@ export async function GET (req) {
 }
 
 export async function DELETE (req) {
+    const userId = await getSignedInUserId()
+    if (!userId) return unauthorized()
     let highlightId = parseInt(req.nextUrl.searchParams.get('highlightId'))
     let text = req.nextUrl.searchParams.get('text')
-    let session = await getServerSession(authOptions)
 
-    if (text) {
-
-    }
         try{
         await prisma.highlight.delete({
             where: {
                 id: highlightId,
-                userId: session.user.id
+                userId: userId
             }
         })
         return NextResponse.json({success:true}, {
@@ -54,16 +51,17 @@ export async function DELETE (req) {
 }
 
 export async function POST (req) {
+    const userId = await getSignedInUserId()
+    if (!userId) return unauthorized()
     
     try {
         let body = await req.json()
         let summaryId = body.summaryId
         let text = body.text
-        let session = await getServerSession(authOptions)
         let existingHighlights = await prisma.highlight.findMany({
             where: {
                 summaryId: parseInt(summaryId),
-                userId: session.user.id
+                userId: userId
             }
         })
 
@@ -86,7 +84,7 @@ export async function POST (req) {
             data: {
                 summaryId: parseInt(summaryId),
                 content: text,
-                userId: session.user.id
+                userId: userId
             }
         })
 

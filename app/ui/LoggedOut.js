@@ -4,11 +4,25 @@ import { Noto_Serif, Fraunces } from 'next/font/google'
 import { BookmarkFilledIcon, MagicWandIcon, BellIcon, GitHubLogoIcon } from '@radix-ui/react-icons'
 import ParticlesBackground from './ParticlesBackground'
 import Header from './Header'
+import { Suspense } from 'react'
+import { useSearchParams } from 'next/navigation'
 
 
 
 const noto = Noto_Serif({ subsets: ['latin'] })
 const fraunces = Fraunces({ subsets: ['latin'] })
+
+// Auth.js sends failed sign-ins back here with ?error=<code>
+function SignInError() {
+    const error = useSearchParams().get('error')
+    if (!error) return null
+    const message = error === 'OAuthAccountNotLinked'
+        ? 'That email is already linked to your other sign-in option. Try that one instead.'
+        : 'Sign-in didn’t work. Please try again.'
+    return (
+        <p role="alert" className='mt-6 w-fit rounded-md bg-red-900/80 px-3 py-2 text-gray-100'>{message}</p>
+    )
+}
 
 export default function LoggedOut() {
   
@@ -44,12 +58,14 @@ export default function LoggedOut() {
 
             </span>
 
-            <div className='flex flex-col md:flex-row mt-[30px] w-full justify-start gap-4'>
-                <p className={`text-gray-200 text-xl`}>
-                    <button onClick={()=> signIn('google')} className={`bg-violet-700 px-2 py-1 rounded-md text-gray-100 font-bold active:bg-violet-900`}>Sign in</button> 
-                    {` to continue.`}
-                </p>
-            </div> 
+            <Suspense fallback={null}>
+                <SignInError />
+            </Suspense>
+
+            <div className='flex flex-col md:flex-row md:items-center mt-[30px] w-full justify-start gap-3 text-xl'>
+                <button onClick={()=> signIn('google', { callbackUrl: '/' })} className={`w-fit bg-violet-700 px-3 py-1 rounded-md text-gray-100 font-bold active:bg-violet-900`}>Sign in with Google</button>
+                <button onClick={()=> signIn('github', { callbackUrl: '/' })} className={`w-fit bg-zinc-700 px-3 py-1 rounded-md text-gray-100 font-bold active:bg-zinc-800 flex items-center gap-2`}><GitHubLogoIcon className='w-5 h-5'/>Sign in with GitHub</button>
+            </div>
 
             <footer className='w-full bg-zinc-900 text-white h-fit fixed left-0 bottom-0 text-xs md:text-lg -z-20'>
                 <div className='my-1 px-4 flex justify-start items-center gap-2'>

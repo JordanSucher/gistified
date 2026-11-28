@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
 import prisma from '../../prisma'
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "../auth/[...nextauth]/authOptions";
+import { getSignedInUserId, unauthorized } from "../../lib/auth";
 
 export async function GET (req) {
-
-    let session = await getServerSession(authOptions)
+    const userId = await getSignedInUserId()
+    if (!userId) return unauthorized()
 
     let summaries = await prisma.summary.findMany({
         where: {
@@ -14,7 +13,7 @@ export async function GET (req) {
             publication:{
                 subscriptions: {
                     some: {
-                        userId: session.user.id
+                        userId: userId
                     }
                 }
             }

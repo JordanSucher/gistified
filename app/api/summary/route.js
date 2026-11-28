@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
-import {getPodDetails} from "../../lib/rss";
 import prisma from '../../prisma'
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "../auth/[...nextauth]/authOptions";
-import { client } from "../../../trigger"
+import { getSignedInUserId, unauthorized } from "../../lib/auth";
 
 
 export async function GET (req) {
+    const userId = await getSignedInUserId()
+    if (!userId) return unauthorized()
     let id = req.nextUrl.searchParams.get('id')
 
     let summary = await prisma.summary.findUnique({
