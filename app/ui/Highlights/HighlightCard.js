@@ -1,6 +1,3 @@
-import prisma from '../../prisma'
-import { getServerSession } from "next-auth"
-import { authOptions } from "../../api/auth/[...nextauth]/authOptions"
 import Link from "next/link"
 import RemoveHighlightButton from "./RemoveHighlightButton"
 
@@ -20,7 +17,7 @@ export default function HighlightCard({episode}) {
 
                 </span>
 
-                    {episode.summaries[0]?.highlights.map((highlight, index) => {
+                    {episode.summaries.flatMap(summary => summary.highlights).map((highlight, index) => {
                         return (
                             <span className="flex" key={index}>
                                 <p className='m-3 italic w-[90%]'>{`"${highlight.content.replace(/(<([^>]+)>)/gi, "")}"`}</p>

@@ -7,23 +7,26 @@ import HighlightCard from "../../ui/Highlights/HighlightCard"
 export default async function Summaries () {
     
     let session = await getServerSession(authOptions)
+    const userId = session?.user?.id
+    if (!userId) return null
 
+    // Only this user's highlights, across every summary of each episode
+    const mine = { highlights: { some: { userId } } }
     let episodes = await prisma.episode.findMany({
-        include: {
-            summaries: {
-                include: {
-                    highlights: true
-                }
-            },
-            publication: true
-        },
         where: {
+            summaries: { some: mine }
+        },
+        select: {
+            title: true,
+            publishedAt: true,
+            publication: { select: { title: true, imageurl: true } },
             summaries: {
-                some: {
+                where: mine,
+                select: {
+                    id: true,
                     highlights: {
-                        some: {
-                            userId: session.user.id
-                        }
+                        where: { userId },
+                        select: { id: true, content: true }
                     }
                 }
             }
@@ -33,6 +36,14 @@ export default async function Summaries () {
         }
     });
 
+    if (episodes.length == 0) {
+        return (
+            <div className='px-8 w-full h-full max-w-[1000px] mt-[10px] self-center mx-24'>
+                <h1 className="text-xl m-0 p-0 mb-5">Your Highlights</h1>
+                <p>No highlights yet. Select text in a summary and save it to see it here.</p>
+            </div>
+        )
+    }
 
     return (
         <div className='px-8 w-full h-full max-w-[1000px] mt-[10px] self-center mx-24'>
