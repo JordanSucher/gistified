@@ -30,6 +30,27 @@ function SummariesInner () {
     const [podcast, setPodcast] = useState('')
 
 
+    // While episodes are still being summarized, check back every minute
+    useEffect(() => {
+        if (pending.length === 0) return
+        const timer = setInterval(async () => {
+            try {
+                const [summariesRes, pendingRes] = await Promise.all([fetch('/api/summaries'), fetch('/api/pending')])
+                if (!summariesRes.ok || !pendingRes.ok) return
+                const [nextSummaries, nextPending] = await Promise.all([summariesRes.json(), pendingRes.json()])
+                setPending(nextPending)
+                // Keep read changes made on screen meanwhile; add any new summaries
+                setSummaries(curr => {
+                    const read = new Map(curr.map(s => [s.id, s.read]))
+                    return nextSummaries.map(s => read.has(s.id) ? { ...s, read: read.get(s.id) } : s)
+                })
+            } catch (error) {
+                console.log("refresh failed", error.message)
+            }
+        }, 60000)
+        return () => clearInterval(timer)
+    }, [pending.length])
+
     useEffect(() => {
         const grabSummaries = async () => {
             try {

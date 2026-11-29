@@ -33,6 +33,11 @@ export async function GET () {
 
     const pending = []
     for (const { episodes, ...publication } of publications) {
+        // Just subscribed: the pipeline hasn't fetched its episodes yet
+        if (episodes.length === 0) {
+            pending.push({ id: `pub-${publication.id}`, title: 'Fetching the latest episodes', publishedAt: null, publication, state: 'fetching' })
+            continue
+        }
         // When a feed changes its audio links, the same episode can be stored twice
         // under different URLs, so group copies by title and date.
         const groups = new Map()
@@ -49,7 +54,8 @@ export async function GET () {
             pending.push({ ...episode, publication, state: failed ? 'failed' : 'summarizing' })
         }
     }
-    pending.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt))
+    // Newest first; podcasts still being fetched go on top
+    pending.sort((a, b) => (b.publishedAt ? new Date(b.publishedAt) : Infinity) - (a.publishedAt ? new Date(a.publishedAt) : Infinity) || 0)
 
     return NextResponse.json(pending, { status: 200 })
 }
