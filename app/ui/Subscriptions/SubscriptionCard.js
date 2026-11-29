@@ -11,7 +11,7 @@ export default function SubscriptionCard ({subscription}) {
                     <span className="flex justify-between items-center">
                         <h2 className="text-md font-bold">{subscription.publication.title}</h2>
                     </span>
-                    <h2 className="text-sm w-[95%]">{stripHtml(subscription.publication.description.toString())}</h2>
+                    <h2 className="text-sm w-[95%]">{stripHtml(subscription.publication.description)}</h2>
                 </div>    
                 <div>
                     <RemoveSubscriptionButton subscription={subscription} />    
