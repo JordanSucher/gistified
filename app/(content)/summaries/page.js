@@ -120,7 +120,7 @@ function SummariesInner () {
     else if (summaries.length > 0) {
         return (
             <div className='w-full h-full max-w-[1000px] self-center md:mr-24 overflow-y-auto'>
-                <div className="px-6 fixed z-30 bg-gray-100 w-[90%] max-w-[1000px]">
+                <div className="px-6 md:sticky md:top-0 z-30 bg-gray-100 w-full">
                     <span className="z-30 bg-gray-100 flex-col flex justify-between items-start py-2 pr-4 mb-2">
                         <h1 className="text-xl m-0 p-0 mb-1">Your Summaries</h1>
                         <span className="flex">
@@ -160,7 +160,7 @@ function SummariesInner () {
                         </span>
                     </span>
                 </div>
-                <div className="w-full px-8 pt-4 mt-28 ">
+                <div className="w-full px-8 pt-2">
                 {filtering && (
                     <p className="text-sm text-gray-500 mb-2">
                         {visible.length == 0 ? 'No summaries match.' : `${visible.length} ${visible.length == 1 ? 'summary' : 'summaries'}`}
