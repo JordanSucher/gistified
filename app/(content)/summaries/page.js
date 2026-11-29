@@ -1,6 +1,7 @@
 'use client'
 
 import SummaryCard from "../../ui/Summaries/SummaryCard"
+import PendingCard from "../../ui/Summaries/PendingCard"
 import AddSubscriptionButton from "../../ui/Subscriptions/AddSubscriptionButton"
 import ReadFilter from "../../ui/Summaries/ReadFilter"
 import { SessionProvider } from 'next-auth/react'
@@ -22,6 +23,7 @@ export default function Summaries (Component) {
 function SummariesInner () {
     const [loading, setLoading] = useState(true)
     const [summaries, setSummaries] = useState([])
+    const [pending, setPending] = useState([])
     const [allExpanded, setAllExpanded] = useState(false)
     const [readFilter, setReadFilter] = useState(false)
     const [query, setQuery] = useState('')
@@ -31,7 +33,9 @@ function SummariesInner () {
     useEffect(() => {
         const grabSummaries = async () => {
             try {
-                let response = await (await fetch('/api/summaries')).json()
+                const [summariesRes, pendingRes] = await Promise.all([fetch('/api/summaries'), fetch('/api/pending')])
+                let response = await summariesRes.json()
+                if (pendingRes.ok) setPending(await pendingRes.json())
 
                 // One-time move of read status saved in this browser to the account
                 const legacy = new Set(takeLegacyReadIds())
@@ -64,8 +68,9 @@ function SummariesInner () {
     const podcasts = useMemo(() => {
         const byId = new Map()
         summaries.forEach(s => byId.set(s.episode.publication.id, s.episode.publication.title))
+        pending.forEach(e => byId.set(e.publication.id, e.publication.title))
         return [...byId].map(([id, title]) => ({ id, title })).sort((a, b) => a.title.localeCompare(b.title))
-    }, [summaries])
+    }, [summaries, pending])
 
     // Text to search in each summary: podcast, episode title and the summary itself
     const searchText = useMemo(() => {
@@ -83,6 +88,10 @@ function SummariesInner () {
     const visible = summaries.filter(s =>
         (!podcast || s.episode.publication.id == podcast) &&
         words.every(w => searchText.get(s.id)?.includes(w))
+    )
+    const visiblePending = pending.filter(e =>
+        (!podcast || e.publication.id == podcast) &&
+        words.every(w => `${e.publication.title} ${e.title}`.toLowerCase().includes(w))
     )
     const filtering = words.length > 0 || podcast
 
@@ -117,7 +126,7 @@ function SummariesInner () {
         )
     }
     
-    else if (summaries.length > 0) {
+    else if (summaries.length > 0 || pending.length > 0) {
         return (
             <div className='w-full h-full max-w-[1000px] self-center md:mr-24 overflow-y-auto'>
                 <div className="px-6 md:sticky md:top-0 z-30 bg-gray-100 w-full">
@@ -163,10 +172,11 @@ function SummariesInner () {
                 <div className="w-full px-8 pt-2">
                 {filtering && (
                     <p className="text-sm text-gray-500 mb-2">
-                        {visible.length == 0 ? 'No summaries match.' : `${visible.length} ${visible.length == 1 ? 'summary' : 'summaries'}`}
+                        {visible.length == 0 && visiblePending.length == 0 ? 'No summaries match.' : `${visible.length} ${visible.length == 1 ? 'summary' : 'summaries'}`}
                         {' '}<button className="underline" onClick={() => { setQuery(''); setPodcast('') }}>Clear</button>
                     </p>
                 )}
+                {visiblePending.map(episode => <PendingCard key={`pending-${episode.id}`} episode={episode} />)}
                 {visible.map((summary) => {
                     return (
                     <>
