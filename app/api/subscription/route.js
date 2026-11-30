@@ -33,6 +33,25 @@ export async function DELETE(req) {
     }
 }
 
+// A show we already have under a different feed address: one whose stored feed
+// address the feed gives for itself, or whose episodes share audio links with it.
+// Episodes are stored once per audio link, so a second copy of a show would never
+// get any episodes of its own.
+async function findSameShow(details) {
+    if (details.ownUrls.length) {
+        const byUrl = await prisma.publication.findFirst({ where: { rssFeedUrl: { in: details.ownUrls } } })
+        if (byUrl) return byUrl
+    }
+    if (details.episodeUrls.length) {
+        const episode = await prisma.episode.findFirst({
+            where: { url: { in: details.episodeUrls } },
+            select: { publication: true }
+        })
+        if (episode) return episode.publication
+    }
+    return null
+}
+
 export async function POST(req) {
     const userId = await getSignedInUserId()
     if (!userId) return unauthorized()
@@ -63,14 +82,19 @@ export async function POST(req) {
                     status: 400
                 })
             }
-            publication = await prisma.publication.create({
-                data: {
-                    rssFeedUrl: url,
-                    title: details.title,
-                    description: details.description,
-                    imageurl: details.imageUrl
-                }
-            })
+            // The same show can be reached through several feed addresses; reuse
+            // the one we have rather than adding it twice
+            publication = await findSameShow(details)
+            if (!publication) {
+                publication = await prisma.publication.create({
+                    data: {
+                        rssFeedUrl: url,
+                        title: details.title,
+                        description: details.description,
+                        imageurl: details.imageUrl
+                    }
+                })
+            }
         }
 
         // create a subscription with the user and publication

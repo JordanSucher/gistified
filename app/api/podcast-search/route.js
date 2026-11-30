@@ -30,14 +30,19 @@ export async function GET(req) {
 
     const subscribed = new Set(mine.map(s => s.publication.rssFeedUrl))
     const seen = new Set()
+    // Apple may list a show under a different feed address than the one already
+    // on Hearsay; show it once, as the Hearsay one
+    const titleKey = (t) => (t || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+    const hearsayTitles = new Set(local.map(p => titleKey(p.title)))
     const results = []
-    const add = (r) => {
+    const add = (r, fromApple) => {
         if (!r.feedUrl || seen.has(r.feedUrl)) return
+        if (fromApple && hearsayTitles.has(titleKey(r.title))) return
         seen.add(r.feedUrl)
         results.push({ ...r, subscribed: subscribed.has(r.feedUrl) })
     }
     local.forEach(p => add({ title: p.title, author: 'Already on Hearsay', feedUrl: p.rssFeedUrl, image: p.imageurl }))
-    apple.forEach(p => add({ title: p.collectionName, author: p.artistName, feedUrl: p.feedUrl, image: p.artworkUrl100 }))
+    apple.forEach(p => add({ title: p.collectionName, author: p.artistName, feedUrl: p.feedUrl, image: p.artworkUrl100 }, true))
 
     return NextResponse.json(results.slice(0, 12), { status: 200 })
 }
